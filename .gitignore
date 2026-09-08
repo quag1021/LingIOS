@@ -1,0 +1,56 @@
+# Ling iOS repository. This repo holds the iPhone project only: no Windows
+# source, no Counselor records, no transcripts, no signing material.
+
+## macOS / editor noise
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/
+
+## Xcode per-user state (window layout, breakpoints, chosen run destination)
+xcuserdata/
+*.xcuserstate
+*.xcuserdatad/
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+
+## Build output
+build/
+DerivedData/
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.xcarchive
+
+## Dependency managers (unused here; kept so stray output never lands in Git)
+.build/
+.swiftpm/
+Pods/
+Carthage/
+
+## Signing and credentials. Never commit any of these.
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.pfx
+*.cer
+*.certSigningRequest
+*.p8
+*.pem
+*.key
+Local.xcconfig
+secrets/
+
+## Personal recordings, transcripts and logs from a device or an export
+*.caf
+*.wav
+*.m4a
+*.aiff
+*.log
+Transcripts/
+Exports/
+
+## Bridge leftovers, not part of the project
+_to_delete/

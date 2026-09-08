@@ -1,0 +1,7 @@
+# Xcode projects and Swift sources use LF everywhere. Normalising here keeps a
+# Windows checkout and a Mac checkout byte-identical in Git, so pulls never
+# show whole-file line-ending diffs.
+* text=auto eol=lf
+*.png binary
+*.pbxproj text eol=lf
+*.xcscheme text eol=lf
