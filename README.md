@@ -24,8 +24,9 @@ Open `LingIOS.xcodeproj` in Xcode. There are no package dependencies, servers, A
 - Each recording is written as a `.caf` recovery file under Application Support/Ling/Audio. Audio remains until the app is uninstalled. Playback, trimming, audio sharing, and deletion are deliberately absent.
 - Final text is durably rewritten after every finalized result. Memo changes are published to the UI only after the atomic index write succeeds. An unfinished memo found at next launch becomes Interrupted instead of Saved.
 - A missing index starts a new empty library. A read, decode, or write failure leaves the existing index untouched, blocks further recording/index replacement for that app run, and shows a storage error instead of silently presenting an empty writable library.
-- Recording continues through screen lock and app switching. The target declares the `audio` background mode and the capture session stays active, so a recording started in the foreground keeps capturing, transcribing and checkpointing while the phone is locked. Leaving the foreground still cancels a recording that is only *preparing*.
-- The running app reads its own `UIBackgroundModes` and shows a plain warning in the recording panel if the built app does not actually carry `audio`, so a lost build setting is visible immediately instead of costing a locked-screen test.
+- Recording continues through screen lock and app switching. `Info.plist` declares `UIBackgroundModes` as an array containing `audio` and the capture session stays active, so a recording started in the foreground keeps capturing, transcribing and checkpointing while the phone is locked. Leaving the foreground still cancels a recording that is only *preparing*.
+- The background-audio declaration is a real checked-in `Info.plist` beside `LingIOS.xcodeproj`, wired through `INFOPLIST_FILE` in both configurations, not an `INFOPLIST_KEY_` build setting: an arbitrary `INFOPLIST_KEY_` entry is not guaranteed to reach a generated Info.plist. `GENERATE_INFOPLIST_FILE` stays on, so Xcode merges bundle identity, the microphone purpose string, the scene manifest, the launch screen and orientations into that file at build time. The file sits outside the synchronized `LingIOS/` folder so it is never also copied in as a raw resource.
+- As a second line of defence the running app reads its own `UIBackgroundModes` and shows a plain warning in the recording panel if the built app does not carry `audio`. That is a diagnostic, not the configuration.
 - The memo index and the recovery audio file are written with `completeUntilFirstUserAuthentication` data protection, which is iOS's normal default class, stated explicitly so checkpoints keep working while the screen is locked. No protection is lowered or disabled anywhere.
 - The recording controls do not scroll. Language, Record/Stop, status, a fixed-height transcript viewport, and the Export/Copy row form a pinned block; only the transcript library below the divider scrolls. Transcript length can never push Stop or Copy off the screen.
 - The transcript viewport is sized from the available screen height (about 30% in portrait, clamped, smaller in landscape) and grows with the reader's text size. It stays the same height when empty, so nothing below it moves as text arrives.
@@ -116,7 +117,8 @@ These checks do not establish that Apple frameworks compile or work on the targe
 `python3 tools/check_project.py` is the repeatable version of these checks. It passes 16 assertions:
 
 - `project.pbxproj` delimiters balanced; both app-target build configurations parse.
-- `INFOPLIST_KEY_UIBackgroundModes = audio`, a real microphone purpose string, `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`, automatic signing and the expected bundle identifier are present in **both** Debug and Release.
+- `INFOPLIST_FILE = Info.plist`, `GENERATE_INFOPLIST_FILE = YES`, a real microphone purpose string, `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`, automatic signing and the expected bundle identifier are present in **both** Debug and Release, and no `INFOPLIST_KEY_UIBackgroundModes` remains anywhere.
+- `Info.plist` parses as a property list whose `UIBackgroundModes` is an **array** of strings containing `audio` and nothing else, and it sits outside the synchronized `LingIOS/` source folder.
 - `DEVELOPMENT_TEAM` is empty, or a plausible 10-character Apple Team ID, and identical across configurations.
 - The shared scheme still references the app product.
 - Every `Contents.json` in the asset catalog is valid JSON and every filename it references exists.
@@ -131,7 +133,7 @@ These checks do not establish that Apple frameworks compile or work on the targe
 
 The app icon was rendered and inspected at 1024, 180, 120, 80 and 60 pixels (`design/AppIcon-size-preview.png`).
 
-These are static checks. **No Swift compiler, no `xcodebuild`, no Simulator, no signing, no device, and no audio ran on Windows.** They cannot show that the project opens in Xcode, that it compiles, that the icon appears on a home screen, or that anything is transcribed while the phone is locked.
+These are static checks. **No Swift compiler, no `xcodebuild`, no Simulator, no signing, no device, and no audio ran on Windows.** They read the source `Info.plist`, never the merged one Xcode actually builds. They cannot show that the project opens in Xcode, that it compiles, that the icon appears on a home screen, or that anything is transcribed while the phone is locked.
 
 ## Working between Windows and the Mac
 
@@ -140,12 +142,16 @@ This repository is the source of truth for the iOS app. Local Windows files stay
 On the Mac, once:
 
 ```sh
-git clone https://github.com/quag1021/LingIOS.git
-cd LingIOS
+gh auth login                 # once: GitHub.com, HTTPS, authenticate Git, browser
+cd ~/Documents
+git clone https://github.com/quag1021/LingIOS.git Ling-iOS
+cd ~/Documents/Ling-iOS
 open LingIOS.xcodeproj
 ```
 
-Then Apple account, Personal Team, device trust and microphone consent — see `MAC-FIRST-RUN.md`.
+The repository is private, so the `gh auth login` step is what makes the clone possible at all. A GitHub account password is never a valid Git password. The clone folder is deliberately `Ling-iOS`, not `LingIOS`, so it cannot collide with an earlier hand-built project.
+
+Then Apple account, Personal Team, device trust and microphone consent — see `MAC-FIRST-RUN.md`, which walks these one step at a time.
 
 After that, for every later change:
 

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Ling records through screen lock. This array must reach the built app;
+	     it is deliberately declared in a real, checked-in Info.plist rather than
+	     as an INFOPLIST_KEY_ build setting, because arbitrary INFOPLIST_KEY_
+	     settings are not guaranteed to appear in a generated Info.plist.
+
+	     This file lives beside LingIOS.xcodeproj, outside the LingIOS/ source
+	     folder, so Xcode's file-system-synchronized group never copies it into
+	     the bundle as an unprocessed resource.
+
+	     GENERATE_INFOPLIST_FILE stays YES: Xcode merges its generated keys
+	     (bundle identity, microphone purpose string, scene manifest, launch
+	     screen, orientations) into this file at build time. Only keys that must
+	     be verifiable in source belong here. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+</dict>
+</plist>

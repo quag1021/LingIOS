@@ -125,9 +125,9 @@
 			DEVELOPMENT_TEAM = "";
 			ENABLE_PREVIEWS = YES;
 			GENERATE_INFOPLIST_FILE = YES;
+			INFOPLIST_FILE = Info.plist;
 			INFOPLIST_KEY_CFBundleDisplayName = Ling;
 			INFOPLIST_KEY_NSMicrophoneUsageDescription = "Ling records your voice so it can create an on-device transcript and recovery audio.";
-			INFOPLIST_KEY_UIBackgroundModes = audio;
 			"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 			"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 			INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -153,9 +153,9 @@
 			DEVELOPMENT_TEAM = "";
 			ENABLE_PREVIEWS = YES;
 			GENERATE_INFOPLIST_FILE = YES;
+			INFOPLIST_FILE = Info.plist;
 			INFOPLIST_KEY_CFBundleDisplayName = Ling;
 			INFOPLIST_KEY_NSMicrophoneUsageDescription = "Ling records your voice so it can create an on-device transcript and recovery audio.";
-			INFOPLIST_KEY_UIBackgroundModes = audio;
 			"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 			"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 			INFOPLIST_KEY_UILaunchScreen_Generation = YES;

@@ -24,29 +24,85 @@ Use a stable Xcode that Apple’s table says supports the Mac. Do not install a 
 
 Install the chosen stable Xcode from the Mac App Store or Apple Developer Downloads. Open it once and let it install requested components.
 
-## 2. Clone the project once
+## 2. Sign in to GitHub once, then clone
 
-The project now lives in its own private GitHub repository. Clone it once. After that you pull; you never copy folders again.
+The project now lives in its own **private** GitHub repository. Private means Git must prove who you are before it can download anything, so sign-in comes first. Do this once; after that you only ever pull.
 
-Open **Terminal** (press Command-Space, type `Terminal`, press Return) and run one line at a time:
+Everything below is Terminal. Open it with Command-Space, type `Terminal`, press Return. Run one block at a time and read the result before moving on.
+
+### 2a. Do you already have the GitHub tool?
+
+```sh
+gh --version
+```
+
+- Prints a version: skip to **2c**.
+- Says `command not found`: do **2b**.
+
+### 2b. Install the GitHub tool
+
+Open https://cli.github.com in Safari and download the macOS `.pkg` installer (the official instructions are on that page). Double-click the downloaded file and click through the installer. Then close Terminal, open it again, and run `gh --version` to confirm it prints a version.
+
+### 2c. Sign in
+
+```sh
+gh auth status
+```
+
+If it already says you are logged in to github.com as your account, skip to **2d**. Otherwise:
+
+```sh
+gh auth login
+```
+
+Answer the questions with the arrow keys and Return:
+
+1. What account do you want to log into? → **GitHub.com**
+2. What is your preferred protocol for Git operations? → **HTTPS**
+3. Authenticate Git with your GitHub credentials? → **Yes** (this is the step that lets `git clone` and `git push` work without asking again)
+4. How would you like to authenticate? → **Login with a web browser**
+
+It shows a one-time code. Copy it, press Return, and Safari opens GitHub. Paste the code and approve.
+
+**Never type your GitHub account password into Terminal as a Git password.** GitHub stopped accepting that years ago. The browser step above is the sign-in.
+
+Confirm:
+
+```sh
+gh auth status
+```
+
+### 2d. Clone
+
+Last night's working project may still be in your Documents folder. This clone goes to a **new, separate folder** so nothing you already have is touched or overwritten:
 
 ```sh
 cd ~/Documents
-git clone https://github.com/quag1021/LingIOS.git
+git clone https://github.com/quag1021/LingIOS.git Ling-iOS
 ```
 
-If Terminal asks for a GitHub username and password, it wants a sign-in, not your Apple password. Follow the browser sign-in it offers. If `git` is not installed, macOS offers to install the developer command line tools; accept and run the clone again.
+If it says `Ling-iOS already exists`, stop and report that rather than deleting anything.
 
-Then:
+Tell Git who you are for this folder, so the commit in step 3 works:
 
 ```sh
-cd ~/Documents/LingIOS
+cd ~/Documents/Ling-iOS
+git config user.name "Jim Zhu"
+git config user.email "z.zhujie1021@gmail.com"
+```
+
+(If you would rather not put that address in commits, GitHub gives you a private `@users.noreply.github.com` address under Settings > Emails; use that instead.)
+
+### 2e. Open it
+
+```sh
+cd ~/Documents/Ling-iOS
 open LingIOS.xcodeproj
 ```
 
 Xcode should open a project with one target and the **LingIOS** scheme selected near the top.
 
-If Xcode asks whether to trust the project, check that the path ends in `Documents/LingIOS`, then click **Trust and Open**. The project has no package dependencies and no build scripts.
+If Xcode asks whether to trust the project, check that the path ends in `Documents/Ling-iOS`, then click **Trust and Open**. The project has no package dependencies and no build scripts.
 
 If the target settings page is blank or unusable rather than showing editable fields, stop and report that. Do not guess through menus: a previous Windows-generated project failed exactly this way, and the fix is a comparison against a known-working project, not more clicking.
 
@@ -64,9 +120,10 @@ If the target settings page is blank or unusable rather than showing editable fi
 
 The prepared bundle identifier is `com.jimz.LingIOS`. If a Ling build is already installed on the iPhone, use whatever identifier that installed build uses so this build installs **over** it and keeps its saved transcripts. If Xcode says the identifier is unavailable, change it to something unique such as `com.yourname.personal.Ling` — but understand that a different identifier makes iOS treat this as a separate app with an empty library. Export important transcripts before doing that.
 
-Selecting the team writes it into the project file. Save that choice once so it survives future pulls, in Terminal from `~/Documents/LingIOS`:
+Selecting the team writes it into the project file. Save that choice once so it survives future pulls, in Terminal from `~/Documents/Ling-iOS`:
 
 ```sh
+cd ~/Documents/Ling-iOS
 git add LingIOS.xcodeproj/project.pbxproj
 git commit -m "Use this Mac's Personal Team for signing"
 git push
@@ -92,7 +149,15 @@ If Xcode or the iPhone asks for Developer Mode:
 3. After restart, unlock the phone, tap **Enable**, and enter the passcode.
 4. Reconnect it, choose it again in Xcode, and click Run.
 
-While you are on **Signing & Capabilities**, confirm that **Background Modes** appears with **Audio, AirPlay, and Picture in Picture** ticked. It comes from the project settings in this repository, so it should already be there. If it is missing, the app cannot record while the screen is locked — stop and report that before testing.
+While you are on **Signing & Capabilities**, confirm that **Background Modes** appears with **Audio, AirPlay, and Picture in Picture** ticked. It comes from the `Info.plist` in this repository, so it should already be there. If it is missing, the app cannot record while the screen is locked — stop and report that before testing, and do not tick it by hand until we know why the file did not take effect.
+
+After the first successful build, check what Xcode actually produced. In Terminal:
+
+```sh
+plutil -p ~/Library/Developer/Xcode/DerivedData/LingIOS-*/Build/Products/Debug-iphoneos/LingIOS.app/Info.plist | grep -A 3 UIBackgroundModes
+```
+
+You want to see `UIBackgroundModes => [ 0 => "audio" ]`. This is the only real proof that the background mode reached the app; everything before it is source inspection. If the command prints nothing, or `plutil` says no such file, report that with the exact output.
 
 When the build succeeds, Xcode installs and opens Ling. On the first recording, tap **Allow** when Ling requests microphone access. Keep the iPhone online for the first English and Chinese sessions because iOS may need to download Apple-managed language assets. “Preparing…” can last while that download completes.
 
@@ -143,7 +208,7 @@ Sending an exported file by Mail is your action in Apple’s share sheet. Ling d
 On Windows, changes are committed and pushed. On the Mac:
 
 ```sh
-cd ~/Documents/LingIOS
+cd ~/Documents/Ling-iOS
 git pull
 ```
 
@@ -152,7 +217,7 @@ Then click Run in Xcode with the iPhone selected. No new project, no copied fold
 If you change anything on the Mac, push it before going back to Windows:
 
 ```sh
-cd ~/Documents/LingIOS
+cd ~/Documents/Ling-iOS
 git add -A
 git commit -m "short description of the change"
 git push

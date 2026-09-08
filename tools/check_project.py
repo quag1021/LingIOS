@@ -15,12 +15,14 @@ from __future__ import annotations
 
 import json
 import os
+import plistlib
 import re
 import struct
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PBXPROJ = os.path.join(ROOT, "LingIOS.xcodeproj", "project.pbxproj")
+INFO_PLIST_NAME = "Info.plist"
 SCHEME = os.path.join(
     ROOT, "LingIOS.xcodeproj", "xcshareddata", "xcschemes", "LingIOS.xcscheme"
 )
@@ -76,7 +78,7 @@ def check_pbxproj() -> None:
     ok("parsed both app-target build configurations")
 
     required = {
-        "INFOPLIST_KEY_UIBackgroundModes": "audio",
+        "INFOPLIST_FILE": INFO_PLIST_NAME,
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "CODE_SIGN_STYLE": "Automatic",
         "PRODUCT_BUNDLE_IDENTIFIER": "com.jimz.LingIOS",
@@ -107,7 +109,14 @@ def check_pbxproj() -> None:
                 "nor a 10-character Apple Team ID"
             )
         teams.append(team)
+    if "INFOPLIST_KEY_UIBackgroundModes" in text:
+        fail(
+            "INFOPLIST_KEY_UIBackgroundModes is back in project.pbxproj. An "
+            "arbitrary INFOPLIST_KEY_ setting is not guaranteed to reach a "
+            "generated Info.plist; the background mode belongs in Info.plist"
+        )
     ok("required build settings present in Debug and Release")
+    ok("background mode is not declared through a speculative build setting")
     if any(teams):
         if len(set(teams)) == 1:
             ok(f"signing team pinned to {teams[0]} in both configurations")
@@ -125,7 +134,67 @@ def check_pbxproj() -> None:
 
 
 # --------------------------------------------------------------------------
-# 2. Asset catalog
+# 2. Info.plist: the background-audio declaration that must reach the app
+# --------------------------------------------------------------------------
+
+def check_info_plist() -> None:
+    path = os.path.join(ROOT, INFO_PLIST_NAME)
+    if not os.path.exists(path):
+        fail(
+            f"{INFO_PLIST_NAME} is missing. Without it nothing in source "
+            "declares the audio background mode and recording stops at screen lock"
+        )
+        return
+    try:
+        with open(path, "rb") as handle:
+            plist = plistlib.load(handle)
+    except Exception as error:  # malformed plist fails the build, so fail here
+        fail(f"{INFO_PLIST_NAME} does not parse as a property list: {error}")
+        return
+    if not isinstance(plist, dict):
+        fail(f"{INFO_PLIST_NAME} root is {type(plist).__name__}, expected a dictionary")
+        return
+
+    modes = plist.get("UIBackgroundModes")
+    if modes is None:
+        fail(f"{INFO_PLIST_NAME} has no UIBackgroundModes key")
+        return
+    if not isinstance(modes, list):
+        fail(
+            f"UIBackgroundModes is {type(modes).__name__}, expected an array. "
+            "iOS ignores a string here and the app is suspended at screen lock"
+        )
+        return
+    if not all(isinstance(mode, str) for mode in modes):
+        fail("UIBackgroundModes contains a non-string element")
+        return
+    if "audio" not in modes:
+        fail(f"UIBackgroundModes is {modes}, which does not include 'audio'")
+        return
+    unexpected = [mode for mode in modes if mode != "audio"]
+    if unexpected:
+        fail(f"UIBackgroundModes declares modes this app does not use: {unexpected}")
+    ok(f"{INFO_PLIST_NAME} declares UIBackgroundModes as an array containing 'audio'")
+
+    # An Info.plist inside the file-system-synchronized LingIOS/ folder would be
+    # copied into the bundle as an unprocessed resource and collide with the
+    # processed one.
+    if os.path.commonpath([os.path.abspath(path), os.path.abspath(SOURCE_DIR)]) == os.path.abspath(SOURCE_DIR):
+        fail(
+            f"{INFO_PLIST_NAME} sits inside the synchronized LingIOS/ source folder; "
+            "it would also be copied in as a raw resource"
+        )
+    else:
+        ok(f"{INFO_PLIST_NAME} sits outside the synchronized source folder")
+
+    if plist.keys() - {"UIBackgroundModes"}:
+        # Not a failure, but worth stating: everything else is expected to come
+        # from GENERATE_INFOPLIST_FILE, and a duplicate here would win silently.
+        ok(f"note: {INFO_PLIST_NAME} also sets {sorted(plist.keys() - {'UIBackgroundModes'})}")
+
+
+# --------------------------------------------------------------------------
+# 3. Asset catalog
 # --------------------------------------------------------------------------
 
 def png_size(path: str) -> tuple[int, int, int]:
@@ -182,7 +251,7 @@ def check_assets() -> None:
 
 
 # --------------------------------------------------------------------------
-# 3. Swift structure
+# 4. Swift structure
 # --------------------------------------------------------------------------
 
 def balance(source: str) -> dict[str, int]:
@@ -249,7 +318,7 @@ def check_swift() -> None:
 
 
 # --------------------------------------------------------------------------
-# 4. Lifecycle regressions this app depends on
+# 5. Lifecycle regressions this app depends on
 # --------------------------------------------------------------------------
 
 def check_lifecycle() -> None:
@@ -322,7 +391,7 @@ def check_lifecycle() -> None:
 
 
 # --------------------------------------------------------------------------
-# 5. Nothing private is versioned
+# 6. Nothing private is versioned
 # --------------------------------------------------------------------------
 
 def check_repo_hygiene() -> None:
@@ -357,6 +426,7 @@ def check_repo_hygiene() -> None:
 
 def main() -> int:
     check_pbxproj()
+    check_info_plist()
     check_assets()
     check_swift()
     check_lifecycle()
@@ -372,6 +442,7 @@ def main() -> int:
         return 1
     print(f"All {len(notes)} static checks passed.")
     print("Static only: no Swift compile, no Xcode, no simulator, no device.")
+    print("The built Info.plist is produced by Xcode and is NOT checked here.")
     return 0
 
 
