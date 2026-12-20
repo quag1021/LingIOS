@@ -1,0 +1,30 @@
+# Builds Ling on Codemagic's Macs and sends it to TestFlight.
+# Needs, in Codemagic: an App Store Connect API key saved under the name
+# "LingKey" (Team integrations > Developer Portal). Nothing secret lives here.
+workflows:
+  ling-ios-testflight:
+    name: Ling iOS to TestFlight
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: LingKey
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.jimz.LingIOS
+    scripts:
+      - name: Use the signing files Codemagic fetched
+        script: xcode-project use-profiles
+      - name: Build the signed .ipa
+        script: |
+          xcode-project build-ipa \
+            --project "$CM_BUILD_DIR/LingIOS.xcodeproj" \
+            --scheme LingIOS \
+            --archive-flags="CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
