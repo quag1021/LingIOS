@@ -13,7 +13,7 @@ struct NoteEmail: View {
     var compact = false
 
     @AppStorage("workRecipient") private var work = ""
-    @AppStorage("gmailRecipient") private var gmail = ""
+    @AppStorage("personalRecipient") private var personal = ""
     @State private var editing = false
     @State private var draft: NoteDraft?
     @State private var problem: String?
@@ -34,9 +34,9 @@ struct NoteEmail: View {
             }
         }
         .sheet(isPresented: $editing) {
-            RecipientSettings(work: work, gmail: gmail) { newWork, newGmail in
+            RecipientSettings(work: work, personal: personal) { newWork, newPersonal in
                 work = newWork
-                gmail = newGmail
+                personal = newPersonal
             }
         }
         .sheet(item: $draft) { message in
@@ -62,8 +62,8 @@ struct NoteEmail: View {
             Label("Work", systemImage: "briefcase")
         }
         .disabled(!hasText)
-        Button { compose(to: gmail) } label: {
-            Label("Gmail", systemImage: "envelope")
+        Button { compose(to: personal) } label: {
+            Label("Personal", systemImage: "envelope")
         }
         .disabled(!hasText)
         Button { editing = true } label: {
@@ -99,7 +99,7 @@ struct NoteEmail: View {
 private struct RecipientSettings: View {
     @Environment(\.dismiss) private var dismiss
     @State var work: String
-    @State var gmail: String
+    @State var personal: String
     let save: (String, String) -> Void
 
     var body: some View {
@@ -107,7 +107,7 @@ private struct RecipientSettings: View {
             Form {
                 Section {
                     TextField("Work email", text: $work)
-                    TextField("Gmail", text: $gmail)
+                    TextField("Personal email", text: $personal)
                 } header: {
                     Text("Send notes to")
                 } footer: {
@@ -128,7 +128,7 @@ private struct RecipientSettings: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        save(clean(work), clean(gmail))
+                        save(clean(work), clean(personal))
                         dismiss()
                     }
                     .disabled(!valid)
@@ -142,7 +142,7 @@ private struct RecipientSettings: View {
     }
 
     private var valid: Bool {
-        [work, gmail].map(clean).allSatisfy { address in
+        [work, personal].map(clean).allSatisfy { address in
             address.isEmpty || address.range(
                 of: #"^[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$"#,
                 options: .regularExpression
