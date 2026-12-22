@@ -29,6 +29,7 @@ struct MemoDetailView: View {
                                 .font(.callout)
                                 .foregroundStyle(LingTheme.muted)
                         }
+                        NoteEmail(memo: memo)
                         Divider().overlay(LingTheme.hairline)
                         Text(memo.transcript.isEmpty ? "No finalized text was recovered." : memo.transcript)
                             .font(.body)

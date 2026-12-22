@@ -42,6 +42,11 @@ struct ContentView: View {
             }
             .background(LingTheme.paper)
             .navigationTitle("Ling")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NoteEmail(memo: savedMemo, compact: true)
+                }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(LingTheme.paper, for: .navigationBar)
         }
