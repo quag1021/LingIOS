@@ -116,12 +116,23 @@ final class MemoStore: ObservableObject {
         return url
     }
 
+    func pastSevenDays(now: Date = Date(), calendar: Calendar = .current) -> [Memo] {
+        let today = calendar.startOfDay(for: now)
+        guard let start = calendar.date(byAdding: .day, value: -6, to: today) else { return [] }
+        return memos.filter { $0.startedAt >= start && $0.startedAt <= now }
+            .sorted { $0.startedAt < $1.startedAt }
+    }
+
+    static func exportBody(_ notes: [Memo]) -> String {
+        notes.map(Self.exportText(for:)).joined(separator: "\n\n========================================\n\n")
+    }
+
     func exportDate(_ date: Date) throws -> URL {
         let calendar = Calendar.current
         let dayMemos = memos
             .filter { calendar.isDate($0.startedAt, inSameDayAs: date) }
             .sorted { $0.startedAt < $1.startedAt }
-        let body = dayMemos.map(Self.exportText(for:)).joined(separator: "\n\n========================================\n\n")
+        let body = Self.exportBody(dayMemos)
         let url = exportDirectoryURL.appending(path: "Ling-\(Self.fileDate.string(from: date))-all.txt")
         try body.write(to: url, atomically: true, encoding: .utf8)
         return url

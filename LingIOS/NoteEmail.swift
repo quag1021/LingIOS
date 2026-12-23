@@ -1,11 +1,12 @@
 import MessageUI
 import SwiftUI
 
-private struct NoteDraft: Identifiable {
+struct NoteDraft: Identifiable {
     let id = UUID()
     let recipient: String
     let subject: String
     let body: String
+    var attachment: Data? = nil
 }
 
 struct NoteEmail: View {
@@ -151,7 +152,7 @@ private struct RecipientSettings: View {
     }
 }
 
-private struct NoteComposer: UIViewControllerRepresentable {
+struct NoteComposer: UIViewControllerRepresentable {
     let message: NoteDraft
     let finish: (Bool) -> Void
 
@@ -163,6 +164,9 @@ private struct NoteComposer: UIViewControllerRepresentable {
         controller.setToRecipients([message.recipient])
         controller.setSubject(message.subject)
         controller.setMessageBody(message.body, isHTML: false)
+        if let data = message.attachment {
+            controller.addAttachmentData(data, mimeType: "text/plain", fileName: "Ling-Past-7-days.txt")
+        }
         return controller
     }
 

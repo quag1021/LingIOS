@@ -9,6 +9,9 @@ struct ContentView: View {
     @State private var sharePayload: SharePayload?
     @State private var breathing = false
     @State private var followsLiveText = true
+    @State private var readerScrolling = false
+    @State private var reviewingWeek = false
+    @State private var week: [Memo] = []
 
     /// The transcript box never shrinks below one comfortable paragraph, and it
     /// grows with the reader's text size instead of a fixed pixel height.
@@ -64,7 +67,10 @@ struct ContentView: View {
         }
         .onChange(of: isRecording) { _, recording in
             syncBreathing(to: recording)
-            if recording { followsLiveText = true }
+            if recording {
+                readerScrolling = false
+                followsLiveText = true
+            }
         }
         .alert("Ling", isPresented: Binding(
             get: { transcriber.presentedError != nil },
@@ -76,6 +82,17 @@ struct ContentView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(transcriber.presentedError ?? "")
+        }
+        .sheet(isPresented: $reviewingWeek, onDismiss: { week = [] }) {
+            NavigationStack {
+                WeeklyExport(memos: week)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") { reviewingWeek = false }
+                        }
+                    }
+            }
+            .tint(LingTheme.accent)
         }
         .sheet(item: $sharePayload) { payload in
             ActivityView(activityItems: [payload.url])
@@ -156,7 +173,7 @@ struct ContentView: View {
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.roundedRectangle(radius: 12))
-        .tint(isRecording ? LingTheme.ink : LingTheme.accent)
+        .tint(isRecording ? Color(red: 0.79, green: 0.14, blue: 0.17) : LingTheme.accent)
         .disabled(recordButtonDisabled)
         .overlay { breathingRing }
         .accessibilityValue(isRecording ? "Recording" : "")
@@ -235,19 +252,30 @@ struct ContentView: View {
             .font(.body)
             .textSelection(.enabled)
             .scrollBounceBehavior(.basedOnSize)
-            // Live text is followed only while the reader is already at the
-            // bottom. Scrolling up to read older text stops the auto-scroll
-            // until they come back down or tap Latest.
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.containerSize.height >= geometry.contentSize.height - 24
-            } action: { _, atBottom in
-                followsLiveText = atBottom
+            // Content growth can move the bottom without a gesture. Only a
+            // reader-initiated scroll may pause following, including its coast.
+            .onScrollPhaseChange { _, phase, context in
+                if phase == .interacting {
+                    readerScrolling = true
+                    followsLiveText = false
+                } else if phase == .idle && readerScrolling {
+                    readerScrolling = false
+                    let geometry = context.geometry
+                    followsLiveText = geometry.visibleRect.maxY >= geometry.contentSize.height - 24
+                    follow(scroll)
+                }
+            }
+            .onScrollGeometryChange(for: CGSize.self) { geometry in
+                geometry.contentSize
+            } action: { _, _ in
+                follow(scroll)
             }
             .onChange(of: transcriber.finalizedTranscript) { _, _ in follow(scroll) }
             .onChange(of: transcriber.provisionalTranscript) { _, _ in follow(scroll) }
             .overlay(alignment: .bottomTrailing) {
                 if !followsLiveText && isRecording {
                     Button {
+                        readerScrolling = false
                         followsLiveText = true
                         follow(scroll)
                     } label: {
@@ -329,10 +357,20 @@ struct ContentView: View {
 
     private var library: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text("TRANSCRIPTS")
-                .font(.caption.weight(.semibold))
-                .tracking(1.2)
-                .foregroundStyle(LingTheme.muted)
+            HStack {
+                Text("TRANSCRIPTS")
+                    .font(.caption.weight(.semibold))
+                    .tracking(1.2)
+                    .foregroundStyle(LingTheme.muted)
+                Spacer()
+                Button {
+                    week = store.pastSevenDays()
+                    reviewingWeek = true
+                } label: {
+                    Label("Past 7 days", systemImage: "calendar")
+                }
+                .disabled(transcriber.phase.isBusy)
+            }
 
             if store.memos.isEmpty {
                 Text("Completed and interrupted recordings will appear here.")
