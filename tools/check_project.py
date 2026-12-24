@@ -389,6 +389,28 @@ def check_lifecycle() -> None:
         fail("Reduce Motion handling for the recording indicator was removed")
     ok("bounded transcript, pinned controls, follow gating and Reduce Motion present")
 
+    # Pausing must gate both outputs without closing the current note.
+    tap = capture.partition("inputNode.installTap")[2].partition("tapInstalled = true")[0]
+    pause = capture.partition("func pause()")[2].partition("func resume()")[0]
+    resume = capture.partition("func resume()")[2].partition("func stop()")[0]
+    gate = tap.find("guard !self.paused else { return }")
+    if gate < 0 or any(tap.find(output) < gate for output in ("file?.write", "continuation?.yield")):
+        fail("paused audio could reach the file or analyzer")
+    elif not re.search(r"paused = true.*engine[.]pause[(][)]", pause, re.S):
+        fail("pause must block output before pausing capture")
+    elif not re.search(r"try engine[.]start[(][)].*paused = false", resume, re.S):
+        fail("resume must keep output blocked if the engine fails to restart")
+    elif any(token in pause + resume for token in ("removeTap", "AVAudioFile(", ".finish(", ".stop(")):
+        fail("pause or resume closes or replaces the capture pipeline")
+    elif not all(token in coordinator for token in (
+        "self == .recording || self == .paused", "guard phase.canStop,",
+        "case .recording, .paused:", "guard phase == .paused, appIsActive",
+    )) or not all(token in view for token in ("transcriber.pause()", "transcriber.resume()")):
+        fail("pause, resume, stop or interruption handling is missing")
+    else:
+        ok("pause gates both audio outputs and keeps Stop available")
+
+
 
 # --------------------------------------------------------------------------
 # 6. Nothing private is versioned

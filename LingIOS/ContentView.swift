@@ -65,9 +65,9 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, newPhase in
             transcriber.handleScenePhase(newPhase)
         }
-        .onChange(of: isRecording) { _, recording in
-            syncBreathing(to: recording)
-            if recording {
+        .onChange(of: transcriber.phase) { previous, current in
+            syncBreathing(to: current == .recording)
+            if current == .recording && previous != .paused {
                 readerScrolling = false
                 followsLiveText = true
             }
@@ -124,7 +124,12 @@ struct ContentView: View {
             }
 
             languageControl
-            recordButton
+            HStack(spacing: 12) {
+                if transcriber.phase.canStop {
+                    pauseButton
+                }
+                recordButton
+            }
             statusRow
             transcriptViewport(height: viewportHeight(available: available, compact: compact))
             actionRow
@@ -156,28 +161,45 @@ struct ContentView: View {
         }
     }
 
-    private var recordButton: some View {
-        Button {
-            Task {
-                if transcriber.phase == .recording {
-                    await transcriber.stop()
-                } else {
-                    await transcriber.start(languageID: selectedLanguageID)
-                }
+    private var pauseButton: some View {
+        let paused = transcriber.phase == .paused
+        return Button {
+            if paused {
+                transcriber.resume()
+            } else {
+                transcriber.pause()
             }
         } label: {
-            Label(recordButtonTitle, systemImage: isRecording ? "stop.fill" : "mic.fill")
+            Label(paused ? "Resume" : "Pause", systemImage: paused ? "play.fill" : "pause.fill")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.roundedRectangle(radius: 12))
+        .accessibilityHint(paused ? "Continues this note" : "Pauses microphone capture without ending this note")
+    }
+
+    private var recordButton: some View {
+        Button {
+            if transcriber.phase.canStop {
+                Task { await transcriber.stop() }
+            } else {
+                Task { await transcriber.start(languageID: selectedLanguageID) }
+            }
+        } label: {
+            Label(recordButtonTitle, systemImage: transcriber.phase.canStop ? "stop.fill" : "mic.fill")
                 .font(.headline)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.roundedRectangle(radius: 12))
-        .tint(isRecording ? Color(red: 0.79, green: 0.14, blue: 0.17) : LingTheme.accent)
+        .tint(transcriber.phase.canStop ? Color(red: 0.79, green: 0.14, blue: 0.17) : LingTheme.accent)
         .disabled(recordButtonDisabled)
         .overlay { breathingRing }
-        .accessibilityValue(isRecording ? "Recording" : "")
-        .accessibilityHint(isRecording ? "Stops recording and finalizes the transcript" : "Starts a new voice note")
+        .accessibilityValue(transcriber.phase.canStop ? transcriber.statusText : "")
+        .accessibilityHint(transcriber.phase.canStop ? "Stops recording and finalizes the transcript" : "Starts a new voice note")
     }
 
     /// Shown only while audio is actually being captured. `preparing`,
@@ -273,7 +295,7 @@ struct ContentView: View {
             .onChange(of: transcriber.finalizedTranscript) { _, _ in follow(scroll) }
             .onChange(of: transcriber.provisionalTranscript) { _, _ in follow(scroll) }
             .overlay(alignment: .bottomTrailing) {
-                if !followsLiveText && isRecording {
+                if !followsLiveText && transcriber.phase.canStop {
                     Button {
                         readerScrolling = false
                         followsLiveText = true
@@ -310,6 +332,7 @@ struct ContentView: View {
     private var transcriptPlaceholder: String {
         switch transcriber.phase {
         case .recording: "Listening…"
+        case .paused: "Tap Resume to continue this note."
         case .preparing: "Preparing…"
         case .processing: "Finishing the last words…"
         default: "Your live transcript appears here."
@@ -430,7 +453,7 @@ struct ContentView: View {
 
     private var recordButtonTitle: String {
         switch transcriber.phase {
-        case .recording: "Stop"
+        case .recording, .paused: "Stop"
         case .preparing: "Preparing…"
         case .processing: "Processing…"
         default: "Record"
@@ -438,7 +461,8 @@ struct ContentView: View {
     }
 
     private var recordButtonDisabled: Bool {
-        !store.canWrite || transcriber.supportedLanguages.isEmpty || transcriber.phase == .preparing || transcriber.phase == .processing
+        if transcriber.phase.canStop { return false }
+        return !store.canWrite || transcriber.supportedLanguages.isEmpty || transcriber.phase == .preparing || transcriber.phase == .processing
     }
 }
 

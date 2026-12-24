@@ -24,11 +24,14 @@ final class TranscriptionCoordinator: ObservableObject {
         case idle
         case preparing
         case recording
+        case paused
         case processing
         case saved(UUID)
 
+        var canStop: Bool { self == .recording || self == .paused }
+
         var isBusy: Bool {
-            self == .preparing || self == .recording || self == .processing
+            self == .preparing || canStop || self == .processing
         }
     }
 
@@ -78,6 +81,7 @@ final class TranscriptionCoordinator: ObservableObject {
                 available.append(candidate)
             }
         }
+        guard !phase.isBusy else { return }
         supportedLanguages = available
         if available.isEmpty {
             statusText = "English and Mandarin on-device transcription are unavailable on this device."
@@ -180,8 +184,26 @@ final class TranscriptionCoordinator: ObservableObject {
         }
     }
 
-    func stop() async {
+    func pause() {
         guard phase == .recording, let session = activeSession else { return }
+        session.audioCapture.pause()
+        phase = .paused
+        statusText = "Paused"
+    }
+
+    func resume() {
+        guard phase == .paused, appIsActive, let session = activeSession else { return }
+        do {
+            try session.audioCapture.resume()
+            phase = .recording
+            statusText = "Recording"
+        } catch {
+            presentedError = "Couldn’t resume recording. Try again or tap Stop to save this note. \(friendly(error))"
+        }
+    }
+
+    func stop() async {
+        guard phase.canStop, let session = activeSession else { return }
         phase = .processing
         statusText = "Processing remaining speech…"
         await finish(session: session, status: .completed, note: nil, finalPhase: nil)
@@ -200,7 +222,7 @@ final class TranscriptionCoordinator: ObservableObject {
             phase = .idle
             statusText = "Interrupted"
             presentedError = reason
-        case .recording:
+        case .recording, .paused:
             phase = .processing
             statusText = "Preserving interrupted recording…"
             await finish(session: session, status: .interrupted, note: reason, finalPhase: .idle)
@@ -448,7 +470,7 @@ final class TranscriptionCoordinator: ObservableObject {
               session.id == sessionID,
               session.pipelineFailure == nil else { return }
         session.pipelineFailure = friendly(error)
-        if phase == .recording || phase == .preparing {
+        if phase.canStop || phase == .preparing {
             Task { await interrupt(reason: "Transcription stopped: \(friendly(error))") }
         }
     }

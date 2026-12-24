@@ -8,6 +8,7 @@ final class AudioCapture: @unchecked Sendable {
     private var continuation: AsyncStream<AVAudioPCMBuffer>.Continuation?
     private var tapInstalled = false
     private let stateLock = NSLock()
+    private var paused = false // Accessed by the tap under stateLock.
 
     func start(
         writingTo url: URL,
@@ -44,6 +45,7 @@ final class AudioCapture: @unchecked Sendable {
             do {
                 self.stateLock.lock()
                 defer { self.stateLock.unlock() }
+                guard !self.paused else { return }
                 try self.file?.write(from: buffer)
                 self.continuation?.yield(buffer)
             } catch {
@@ -53,6 +55,23 @@ final class AudioCapture: @unchecked Sendable {
         tapInstalled = true
         engine.prepare()
         try engine.start()
+    }
+
+    func pause() {
+        // Close both output paths before pausing the engine. Never call the
+        // engine under the lock, since it may wait for a tap to return.
+        stateLock.lock()
+        paused = true
+        stateLock.unlock()
+        engine.pause()
+    }
+
+    func resume() throws {
+        // Keep the existing tap, file position and analyzer stream.
+        try engine.start()
+        stateLock.lock()
+        paused = false
+        stateLock.unlock()
     }
 
     func stop() {
